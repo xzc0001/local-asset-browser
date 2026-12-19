@@ -43,6 +43,8 @@ function renderPacks(packs) {
     b.setAttribute('aria-current', path === sourcePack ? 'true' : 'false');
     return b;
   };
+  const oldGroups=new Map(Array.from(tree.querySelectorAll('details'),el=>[el.dataset.group,el.open]));
+  const focused=tree.contains(document.activeElement)?document.activeElement.dataset.pack:null;
   tree.replaceChildren(makeButton('', '全部资源包'));
   picker.replaceChildren(new Option('全部资源包',''));
   const groups = new Map();
@@ -55,7 +57,8 @@ function renderPacks(packs) {
   }
   for (const [folder, entries] of groups) {
     const group = node('details', 'source-group');
-    group.open = filter.length > 0 || folder.toLowerCase() === 'sgl' || entries.some(r => r.path === sourcePack);
+    group.dataset.group=folder;
+    group.open = filter.length > 0 || entries.some(r => r.path === sourcePack) || (oldGroups.get(folder) ?? true);
     group.append(node('summary', '', folder.toLowerCase() === 'sgl' ? 'SGL 资源包' : folder));
     for (const {path,count} of entries) {
       const b=makeButton(path, packName(path)); b.title=path;
@@ -65,28 +68,23 @@ function renderPacks(packs) {
   }
   if (filter && groups.size === 0) tree.append(node('p','source-empty','没有匹配的资源包'));
   picker.value = sourcePack;
+  if(focused!==null)Array.from(tree.querySelectorAll('button[data-pack]')).find(b=>b.dataset.pack===focused)?.focus({preventScroll:true});
 }
+let lastPackSignature='';
 async function updateSources() {
-  const wanted = kind;
-  const aside = byId('sourceNav');
-  aside.hidden = !sourceKind();
-  if (aside.hidden) return;
-  if (sourceCache.has(wanted)) return renderPacks(sourceCache.get(wanted));
-  byId('sourceTree').textContent = '正在读取资源包…';
-  byId('sourceSelect').replaceChildren(new Option('正在读取…',''));
-  try {
-    const data = await request('/api/source-packs?' + new URLSearchParams({kind:wanted || 'all'}), new AbortController());
-    const packs = Array.isArray(data.packs) ? data.packs.filter(p=>typeof p.path === 'string' && p.path.length<=240) : [];
-    sourceCache.set(wanted,packs);
-    if (kind === wanted) renderPacks(packs);
-  } catch {
-    if (kind === wanted) {
-      const retry = node('button','source-choice','重试读取资源包');
-      retry.type = 'button';retry.onclick = updateSources;
-      byId('sourceTree').replaceChildren(retry);
-    }
-  }
+  byId('sourceNav').hidden = !sourceKind();
+  const packs=LocalCatalog.listPacks(kind);
+  sourceCache.set(kind,packs);
+  const signature=JSON.stringify([kind,sourcePack,packs.map(p=>[p.path,p.count,p.complete,p.failed])]);
+  if(signature!==lastPackSignature){lastPackSignature=signature;renderPacks(packs);}
 }
+LocalCatalog.onProgress(({total,done,failed})=>{
+  const progress=byId('catalogProgress');
+  progress.hidden=!total;
+  progress.classList.toggle('indexing',done<total);
+  progress.textContent=(done<total?'\u6b63\u5728\u8bc6\u522b\u8d44\u6e90\u5305 ':'\u8d44\u6e90\u5305\u8bc6\u522b\u5b8c\u6210 ')+number(done)+' / '+number(total)+(failed?' \u00b7 '+number(failed)+' \u4e2a\u65e0\u6cd5\u8bc6\u522b':'');
+  void updateSources();
+});
 byId('sourceTree').onclick = e => {
   const b = e.target.closest('button[data-pack]');
   if (b) selectPack(b.dataset.pack);
@@ -642,8 +640,7 @@ byId('filters').onclick = e => {
   if (!b) return;
   if (kind !== b.dataset.kind) {
     const browsingBothKinds = (kind === '' || scrollKind()) && ['', 'image','animation'].includes(b.dataset.kind);
-    if (!browsingBothKinds || (sourcePack && sourceCache.has(b.dataset.kind) &&
-      !sourceCache.get(b.dataset.kind).some(p => p.path === sourcePack))) sourcePack = '';
+    if (!browsingBothKinds || (sourcePack && !LocalCatalog.listPacks(b.dataset.kind).some(p => p.path === sourcePack))) sourcePack = '';
     byId('packQuery').value = '';
   }
   kind = b.dataset.kind;
@@ -1064,8 +1061,9 @@ function importLocalFiles(e) {
   resetGridMotion();stopAudioList();
   const result=LocalCatalog.addFiles(input.files);
   input.value='';
-  sourceCache.clear();sourcePack=result.pack||'';kind='';query.value='';byId('packQuery').value='';page=1;
+  sourceCache.clear();lastPackSignature='';sourcePack='';kind='';query.value='';byId('packQuery').value='';page=1;
   byId('meta').replaceChildren();
+  const progress=byId('catalogProgress');progress.hidden=true;progress.textContent='';
   void list();
   byId('importStatus').textContent=result.total?'已识别 '+number(result.total)+' 个本地文件和包。':'没有支持的本地文件。';
 }
