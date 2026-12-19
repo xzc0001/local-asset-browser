@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src blob:; media-src blob:; font-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>本地素材浏览器 · Local Asset Browser</title>
+<link rel="stylesheet" href="styles.css">
+<script src="browser.js" defer></script>
+</head>
+<body><main>
+<header><p class="brand">LOCAL ASSET BROWSER</p><h1>本地素材浏览器</h1><p>选择自己的文件或目录，在浏览器内查找和预览素材。不会上传。</p></header>
+<section class="toolbar" aria-label="导入素材">
+<label class="picker">选择目录<input id="folder" type="file" webkitdirectory multiple></label>
+<label class="picker secondary">选择文件<input id="files" type="file" multiple></label>
+<button id="reset" type="button">清空</button>
+</section>
+<section class="workspace" aria-label="浏览素材">
+<div class="catalog"><div class="filters">
+<label>搜索<input id="search" type="search" maxlength="160" placeholder="文件名或相对路径" autocomplete="off"></label>
+<label>分类<select id="kind"><option value="all">全部</option><option value="image">图片</option><option value="audio">音频</option><option value="video">视频</option><option value="archive">资源包</option><option value="other">其他</option></select></label>
+</div>
+<p id="status" role="status"></p><ul id="entries" aria-label="文件列表"></ul><button id="more" type="button" hidden>显示更多</button></div>
+<section class="preview" aria-label="预览"><h2 id="title">未选择文件</h2><p id="hint">像 SGL、AO 这样的原始资源包只识别并列出，不在网页内解包。</p><div id="media"></div></section>
+</section>
+<footer>页面不附带任何素材。文件只在当前标签页使用，刷新即清空。</footer>
+</main></body></html>
+
