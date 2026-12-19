@@ -1,19 +1,21 @@
 # Local Asset Browser · 本地素材浏览器
 
-A standalone browser for files you choose locally. Starts empty, has no asset dependency, no network API and no third-party dependencies. Nothing is copied, uploaded, stored persistently, or required to use the source.
+一个不附带任何素材的离线浏览器。源码解压后，用 Chrome 或 Edge 打开 **index.html**，不必安装服务。
 
 ## 使用方法
 
-1. 下载并解压源码，直接用 Chrome 或 Edge 打开 **index.html**。也可以用自己的本地静态站点打开。
-2. 点 **选择目录** 递归列出其中的文件，或点 **选择文件** 手动选一个或多个文件。每次导入替换上次导入。
-3. 按名称或相对路径搜索，或选择素材分类。标准图片、音频和视频点击后才预览，支持情况取决于浏览器。
-4. 资源包分类按扩展名识别 .sgl、.ao、.pak、.zip、.tar。这里只列文件，不验证包内容、解包、执行或预览内部帧。用你自己的本地工具导出合法持有的素材后，可另行导入导出目录。
+1. 点「选择目录」递归浏览，或点「选择文件」选取单个或多个文件。每次导入替换上一次；点击「清空」或刷新即可释放。
+2. 按名称或相对路径搜索，也可以选择「图片」「音频」「视频」「资源包」等分类。PNG、JPEG、GIF、WebP、WAV、MP3、OGG、MP4、WebM 等常规文件在选中之后才预览。
+3. 点击受支持的 SGL 或 AO 包，查看目录。可分页或按从 1 开始的条目序号跳转；点击条目显示画面。多帧条目可以上一帧、下一帧或播放，也可切换像素模式。
+4. 空槽、损坏、未知压缩/布局或超限条目会标记为不支持。不会执行网页、脚本或 SVG，也不尝试读取任何受保护内容。其他归档类型目前只列出。
 
-预览支持常见格式，包括 PNG、JPEG、GIF、WebP、WAV、MP3、OGG、MP4、WebM。SVG、脚本、网页、未知文件和归档不会预览。每批最多索引 20,000 个文件，单件预览上限 256 MiB。用「清空」或刷新释放已选文件。移动端目录支持由系统和浏览器决定，不能选目录时用「选择文件」。
+SGL 仅支持当前验证过的普通明文图像记录，AO 仅支持当前验证过的三帧字组行程压缩记录，不代表支持所有版本。媒体播放还依赖浏览器支持。浏览器最多索引每次选择的前 20,000 个文件；常规文件单次预览上限 256 MiB，包目录和每帧也有单独的读取和像素上限。移动端不支持选择目录时可改选文件。
 
-## Quick start
+## Privacy and reproducibility
 
-Open **index.html** in a modern Chromium browser. Choose a folder or choose files, then filter or search. Click a supported image, audio or video entry to preview it. Archive candidates are detected by extension and listed only. For folder scanning, browser and operating system support may vary.
+There is no telemetry, upload, server API, remote CDN, or persistent file store. A selected package is opened in a disposable browser worker; package entries are read on demand. Choose only files you are permitted to access. The repository includes independent software and documentation only, not any game archive, image, map, extraction, index, raw data, or vendor code.
 
-The repository contains application code and documentation only. It distributes no game assets, excerpts, indexes, original archives, exported media or game-specific decoder. Use only files you are allowed to access. License: MIT, for this project's source code.
+Run `node build-archive-bundle.mjs` to rebuild the classic worker bundle without dependencies. The checked-in bundle allows opening the app directly via `file://`. For previewing remotely, use your own static hosting for the source files only (not a data server).
+
+The MIT license applies to this project's source code only, not to any assets you choose to open.
 

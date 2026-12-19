@@ -10,11 +10,11 @@ const types = {
 const maxFiles=20000, maxPreview=256*1024*1024, pageSize=80;
 let rows=[], active=null, url=null, token=0, shown=pageSize, truncated=false;
 function closeMedia(){
- token+=1;
+ globalThis.LocalAssetPackageViewer?.stop(); token+=1;
  for(const el of dom.media.children) {if(el instanceof HTMLMediaElement){el.pause();el.removeAttribute('src');el.load();}else el.removeAttribute('src');}
  dom.media.replaceChildren(); if(url){URL.revokeObjectURL(url);url=null;}
 }
-function emptyPreview(){closeMedia();active=null;dom.title.textContent='未选择文件';dom.hint.textContent='选择一个文件预览。资源包只列出，不在网页内解包。';}
+function emptyPreview(){closeMedia();active=null;dom.title.textContent='未选择文件';dom.hint.textContent='选择一个文件预览。可以在本机打开支持的资源包。';}
 function classify(name){
  const ext=name.includes('.')?name.split('.').at(-1).toLowerCase():'';
  return Object.hasOwn(types,ext)?types[ext]:['other'];
@@ -33,6 +33,7 @@ function collect(list){
 function select(row){
  closeMedia();active=row;dom.title.textContent=row.file.name;
  const details=Math.round(row.file.size/1024*10)/10+' KB';
+ if(row.category==='archive'&&globalThis.LocalAssetPackageViewer?.show(row.file,dom.media,dom.hint))return;
  if(!row.mime){dom.hint.textContent=(row.category==='archive'?'按扩展名识别：仅列出，未验证包内容，也不会解包。':'此格式只列出，不读取或执行。')+' '+details;return;}
  if(row.file.size>maxPreview){dom.hint.textContent='文件超过 256 MiB，保留在列表中但不预览。';return;}
  dom.hint.textContent=details;
