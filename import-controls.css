@@ -1,0 +1,6 @@
+#importTools{display:flex;align-items:center;gap:6px;margin-left:auto;position:relative}
+.import-choice{position:relative;display:inline-flex;align-items:center;padding:7px 10px;background:var(--soft);border-radius:8px;white-space:nowrap;cursor:pointer}
+.import-choice input{position:absolute;opacity:0;inset:0;width:100%;cursor:pointer}
+.import-choice:focus-within{outline:2px solid var(--accent)}
+#importStatus{position:absolute;overflow:hidden;width:1px;height:1px}
+@media(max-width:760px){#importTools{margin-left:0;align-self:flex-start}.brandbar #search{width:100%}}
