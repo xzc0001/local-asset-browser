@@ -1,39 +1,40 @@
 'use strict';
-let archive=null;
-const MAX_PIXELS=4194304, PAGE=18;
-function whole(n,min,max){return Number.isSafeInteger(n)&&n>=min&&n<=max}
-self.addEventListener('message',async ({data:m})=>{
- if(!m||!whole(m.id,1,100000000))return;
- const respond=(payload,transfer=[])=>self.postMessage({id:m.id,...payload},transfer);
+let archive,format;
+const bounded=(n,l,h)=>Number.isInteger(n)&&n>=l&&n<=h;
+self.onmessage=async ({data:m})=>{
+ const answer=(x,t=[])=>self.postMessage({id:m.id,...x},t);
  try{
-   if(m.op==='open'){
-     const format= m.format==='sgl' ? inspectSgl : m.format==='ao' ? inspectAo : null;
-     if(!format||!(m.file instanceof Blob))throw Error('format');
-     archive=await format(m.file);
-     if(!archive||!whole(archive.count,1,1000000))throw Error('count');
-     respond({count:archive.count});return;
+  if(m.op==='open'){
+   const codec={sgl:inspectSgl,ao:inspectAo,pak:inspectPak}[m.format];
+   if(typeof codec!=='function'||!(m.file instanceof Blob))throw Error();
+   archive=await codec(m.file);format=m.format;
+   if(!bounded(archive.count,1,131072))throw Error();
+   answer({count:archive.count});return;
+  }
+  if(!archive||!bounded(m.index,0,archive.count-1))throw Error();
+  if(m.op==='list'){
+   const result=[];
+   for(let n=m.index;n<Math.min(archive.count,m.index+24);n++){
+    try{
+     const x=await archive.getEntry(n),f=bounded(x?.frameCount,1,2048)?x.frameCount:0;
+     if(format==='pak'){if(x?.available)result.push({index:n,kind:'audio',label:String(x.name||'').slice(0,64),frames:1});}
+     else if(x?.available!==false&&f)result.push({index:n,kind:f>1?'animation':'image',frames:f});
+    }catch{}
    }
-   if(!archive)throw Error('open');
-   if(m.op==='index'){
-     if(!whole(m.start,0,archive.count-1))throw Error('index');
-     const entries=[];
-     for(let i=m.start;i<Math.min(m.start+PAGE,archive.count);i++){
-       try{
-         const meta=await archive.getEntry(i);
-         entries.push({index:i,frames:whole(meta?.frameCount,1,2048)?meta.frameCount:0,available:meta?.available!==false&&whole(meta?.frameCount,1,2048)});
-       }catch{entries.push({index:i,frames:0,available:false});}
-     }
-     respond({entries});return;
-   }
-   if(m.op==='frame'){
-     if(!whole(m.index,0,archive.count-1)||!whole(m.frame,0,2047))throw Error('index');
-     const f=await archive.decode(m.index,m.frame);
-     if(!whole(f.width,1,4096)||!whole(f.height,1,4096)||f.width*f.height>MAX_PIXELS||
-       !(f.rgba instanceof Uint8Array||f.rgba instanceof Uint8ClampedArray)||f.rgba.length!==f.width*f.height*4)throw Error('shape');
-     const pixels=new Uint8ClampedArray(f.rgba);
-     respond({width:f.width,height:f.height,pixels},[pixels.buffer]);return;
-   }
-   throw Error('operation');
- }catch{respond({error:'unsupported_or_invalid'});}
-});
+   answer({items:result});return;
+  }
+  if(m.op==='audio'&&format==='pak'){
+   const a=await archive.readAudio(m.index);
+   if(!(a.blob instanceof Blob)||a.blob.type!=='audio/wav'||a.blob.size>67110000||!Number.isFinite(a.durationSeconds)||a.durationSeconds>1200)throw Error();
+   answer({audio:a.blob,rate:a.sampleRate,channels:a.channels,seconds:a.durationSeconds});return;
+  }
+  if(m.op==='frame'&&bounded(m.frame,0,2047)&&format!=='pak'){
+   const {width,height,rgba}=await archive.decode(m.index,m.frame);
+   if(!bounded(width,1,4096)||!bounded(height,1,4096)||width*height>4194304||rgba?.length!==width*height*4)throw Error();
+   const pixels=new Uint8ClampedArray(rgba);
+   answer({width,height,pixels},[pixels.buffer]);return;
+  }
+  throw Error();
+ }catch{answer({error:'unsupported'});}
+};
 
