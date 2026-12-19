@@ -7,7 +7,7 @@ const typings={
  wav:['audio','audio/wav'],mp3:['audio','audio/mpeg'],flac:['audio','audio/flac'],ogg:['audio','audio/ogg'],opus:['audio','audio/ogg'],m4a:['audio','audio/mp4'],
  mp4:['video','video/mp4'],webm:['video','video/webm'],ogv:['video','video/ogg'],
  sgl:['archive'],ao:['archive'],pak:['archive'],zip:['archive'],tar:['archive']};
-const trans={image:'ͼƬ',animation:'����',audio:'��Ƶ',video:'��Ƶ',archive:'��Դ��',other:'����'};
+const trans={image:'图片',animation:'动画',audio:'音频',video:'视频',archive:'资源包',other:'其他'};
 const pageSize=24, maxFile=256*1024*1024, maxBatches=10;
 let files=[],archiveList=[],kind='all',selected=null,engine=null,token=0,page=1,loaded=0,batches=0,available=0,busy=false,queuedJump=null,opened=null;
 let modalToken=0,activeAsset=null,activeFrame=0,frameLoading=false,player=null,modalUrl=null,lastButton=null;
@@ -49,7 +49,7 @@ function disposeThumbnails(){
 }
 function closeModal(){
  modalToken++;frameLoading=false;
- if(player){clearInterval(player);player=null;}d('play').textContent='����';
+ if(player){clearInterval(player);player=null;}d('play').textContent='播放';
  if(modalUrl){URL.revokeObjectURL(modalUrl);modalUrl=null;}
  media.replaceChildren();activeAsset=null;
 }
@@ -59,9 +59,9 @@ d('pixel').addEventListener('click',()=>d('pixel').setAttribute('aria-pressed',S
 d('framePrev').addEventListener('click',()=>drawFrame(Math.max(0,activeFrame-1)));
 d('frameNext').addEventListener('click',()=>drawFrame(Math.min((activeAsset?.frames||1)-1,activeFrame+1)));
 d('play').addEventListener('click',()=>{
- if(player){clearInterval(player);player=null;d('play').textContent='����';return;}
+ if(player){clearInterval(player);player=null;d('play').textContent='播放';return;}
  if((activeAsset?.frames||0)<2)return;
- d('play').textContent='��ͣ';player=setInterval(()=>{if(!frameLoading&&activeAsset)drawFrame((activeFrame+1)%activeAsset.frames);},130);
+ d('play').textContent='暂停';player=setInterval(()=>{if(!frameLoading&&activeAsset)drawFrame((activeFrame+1)%activeAsset.frames);},130);
 });
 function paintCanvas(target,result,thumb=false){
  const c=document.createElement('canvas');c.width=result.width;c.height=result.height;
@@ -76,7 +76,7 @@ function showPlayer(file,type,target){
  modalUrl=URL.createObjectURL(file);
  const el=document.createElement(type==='animation'||type==='image'?'img':type);
  if(el.tagName==='IMG')el.alt=activeAsset?.title||'';else{el.controls=true;el.preload='metadata';if(el.tagName==='VIDEO')el.playsInline=true;}
- el.addEventListener('error',()=>{if(activeAsset)d('detailNote').textContent='������޷�Ԥ�����ļ���';},{once:true});
+ el.addEventListener('error',()=>{if(activeAsset)d('detailNote').textContent='浏览器无法预览此文件。';},{once:true});
  el.src=modalUrl;target.replaceChildren(el);
 }
 async function drawFrame(n){
@@ -87,35 +87,35 @@ async function drawFrame(n){
   const r=await work.call('frame',{index:current.index,frame:n});
   if(epoch!==modalToken)return;activeFrame=n;paintCanvas(media,r);
   d('frameText').textContent=(n+1)+' / '+current.frames;
-  d('detailNote').textContent=r.width+' �� '+r.height;
+  d('detailNote').textContent=r.width+' × '+r.height;
   d('framePrev').disabled=n===0;d('frameNext').disabled=n+1===current.frames;
- }catch{if(epoch===modalToken){media.replaceChildren();d('detailNote').textContent='�����Ŀ��֡�ݲ�֧��Ԥ����';}}
+ }catch{if(epoch===modalToken){media.replaceChildren();d('detailNote').textContent='这个条目或帧暂不支持预览。';}}
  finally{if(epoch===modalToken)frameLoading=false;}
 }
 async function openCard(a,button){
  if(a.type==='archive'&&!a.host){openView(a);return;}
  closeModal();activeAsset=a;lastButton=button;
- const epoch=modalToken;d('detailTitle').textContent=a.title;d('detailNote').textContent='���ڱ��ض�ȡ��';d('frames').hidden=!(a.host&&a.kind!=='audio');
+ const epoch=modalToken;d('detailTitle').textContent=a.title;d('detailNote').textContent='正在本地读取…';d('frames').hidden=!(a.host&&a.kind!=='audio');
  d('play').disabled=(a.frames||0)<2;d('frameText').textContent='';
  if(!detail.open)detail.showModal();
  if(a.host){
   if(a.kind==='audio'){
    try{const r=await engine.call('audio',{index:a.index});if(epoch!==modalToken)return;
-    showPlayer(r.audio,'audio',media);d('detailNote').textContent=r.rate+' Hz �� '+r.channels+' ���� �� '+r.seconds.toFixed(2)+' ��';}
-   catch{if(epoch===modalToken)d('detailNote').textContent='�����Ŀ���ǵ�ǰ֧�ֵ� PCM WAV��';}
+    showPlayer(r.audio,'audio',media);d('detailNote').textContent=r.rate+' Hz · '+r.channels+' 声道 · '+r.seconds.toFixed(2)+' 秒';}
+   catch{if(epoch===modalToken)d('detailNote').textContent='这个条目不是当前支持的 PCM WAV。';}
   }else drawFrame(0);
  }else if(a.mime&&a.file.size<=maxFile){
   const type=a.mime.startsWith('image/')?'image':a.type;showPlayer(a.file.slice(0,a.file.size,a.mime),type,media);
   d('detailNote').textContent=a.path;
- }else d('detailNote').textContent='���ļ���ʽ���С��֧�ֱ���Ԥ����';
+ }else d('detailNote').textContent='此文件格式或大小不支持本地预览。';
 }
 function card(a){
  const b=document.createElement('button'),frame=document.createElement('div'),title=document.createElement('strong'),sm=document.createElement('small');
  b.type='button'; b.className='card';frame.className='thumb';frame.setAttribute('aria-hidden','true');
  title.textContent=a.title;
  const t=a.host?a.kind:a.type;
- sm.textContent=trans[t]+(a.frames>1?' �� '+a.frames+' ֡':'')+(a.type==='archive'?' �� '+a.ext.toUpperCase():'');
- frame.textContent=t==='audio'?'?':t==='video'?'?':a.type==='archive'?'?':'Ԥ��';
+ sm.textContent=trans[t]+(a.frames>1?' · '+a.frames+' 帧':'')+(a.type==='archive'?' · '+a.ext.toUpperCase():'');
+ frame.textContent=t==='audio'?'♫':t==='video'?'▶':a.type==='archive'?'▱':'预览';
  if((a.host&&['image','animation'].includes(t))||(!a.host&&a.mime?.startsWith('image/')&&a.file.size<=maxFile)){
   const epoch=token,work=engine;
   frame.loadAsset=async()=>{
@@ -123,7 +123,7 @@ function card(a){
    try{
     if(a.host){const d=await work.call('frame',{index:a.index,frame:0});if(epoch===token&&frame.isConnected)paintCanvas(frame,d,true);}
     else{const img=document.createElement('img');img.alt='';const u=URL.createObjectURL(a.file.slice(0,a.file.size,a.mime));thumbUrls.add(u);img.src=u;frame.replaceChildren(img);}
-   }catch{if(frame.isConnected)frame.textContent='��֧��Ԥ��';}
+   }catch{if(frame.isConnected)frame.textContent='不支持预览';}
   };
   thumbObserver.observe(frame);
  }
@@ -133,7 +133,7 @@ function localMatches(){
  const term=d('search').value.trim().toLowerCase();
  return files.filter(f=>(kind==='all'||f.type===kind||f.type==='archive'&&((kind==='audio'&&f.ext==='pak')||(['image','animation'].includes(kind)&&['sgl','ao'].includes(f.ext))))&&(!term||f.path.toLowerCase().includes(term)));
 }
-function archiveTitle(n,label){return n+1+(label?' �� '+label:'');}
+function archiveTitle(n,label){return n+1+(label?' · '+label:'');}
 function sidebar(){
  const q=d('packFilter').value.trim().toLowerCase(),parent=d('packs');
  const expanded=new Set([...parent.querySelectorAll('details[open]')].map(x=>x.dataset.ext));
@@ -142,12 +142,12 @@ function sidebar(){
   const b=document.createElement('button');b.className='pack-item';b.type='button';b.textContent=label;
   b.setAttribute('aria-current',String(row===selected));b.addEventListener('click',()=>openView(row));return b;
  }
- parent.append(pick('ȫ����Դ��',null));
+ parent.append(pick('全部资源包',null));
  for(const [ext,items] of new Map(archiveList.map(a=>a.ext).map(e=>[e,archiveList.filter(a=>a.ext===e&&(!q||a.path.toLowerCase().includes(q)))]))){
   if(!items.length)continue;
   const g=document.createElement('details'),s=document.createElement('summary');
   g.className='pack-group';g.dataset.ext=ext;g.open=wasEmpty||expanded.has(ext)||Boolean(q)||selected?.ext===ext;
-  s.textContent=ext.toUpperCase()+' ��Դ�� �� '+items.length;g.append(s);
+  s.textContent=ext.toUpperCase()+' 资源包 · '+items.length;g.append(s);
   for(const row of items){const p=pick(row.title,row);p.title=row.path;g.append(p);}
   parent.append(g);
  }
@@ -167,12 +167,12 @@ function status(t){d('state').textContent=t;}
 async function openView(row){
  const epoch=++token;engine?.close();engine=null;opened=null;selected=row;page=1;loaded=0;batches=0;available=0;busy=false;queuedJump=null;
  if(detail.open)detail.close();disposeThumbnails();grid.replaceChildren();sidebar();bar();
- if(!row){if(!files.length){setEmpty('�����Լ����ز�','�Ӷ��������ļ��л�ѡ�񵥸���Դ�����ļ�ֻ�ڱ�����ȡ��');status('��δ����');return;}
+ if(!row){if(!files.length){setEmpty('打开你自己的素材','从顶部导入文件夹或选择单个资源包，文件只在本机读取。');status('尚未导入');return;}
    return batch();}
- if(!['sgl','ao','pak'].includes(row.ext)){setEmpty('������Ŀǰֻ���г�','�����Դ�����ڵ�ǰ���֧�ַ�Χ�ڡ�');status('δ���');return;}
- status('���ڱ�����ȡ��������');setEmpty('', '',false);
+ if(!['sgl','ao','pak'].includes(row.ext)){setEmpty('此类型目前只能列出','这个资源包不在当前解包支持范围内。');status('未解包');return;}
+ status('正在本机读取包索引…');setEmpty('', '',false);
  try{const w=workerFor(row);engine=w;const result=await w.ready;if(epoch!==token)return;opened=result;return batch();}
- catch{if(epoch!==token)return;setEmpty('�޷��������Դ��','���𻵡����޻����ð汾δ֧�֡�û���޸�ԭ�ļ���');status('���޷���ȡ');bar();}
+ catch{if(epoch!==token)return;setEmpty('无法打开这个资源包','包损坏、超限或所用版本未支持。没有修改原文件。');status('包无法读取');bar();}
 }
 async function batch(){
  if(busy)return;
@@ -192,11 +192,11 @@ async function batch(){
    if(epoch!==token)return;
    for(const r of list)grid.append(card(r));
    loaded=Math.min(available,loaded+pageSize);batches++;
-   if(!grid.children.length)setEmpty('��һ��û��ƥ��Ŀ�Ԥ����Ŀ',selected?'�ɻ����ࡢ������������������������ղۺ�δ֪��ʽ����ʾ��':'������������������ʡ�');
+   if(!grid.children.length)setEmpty('这一批没有匹配的可预览条目',selected?'可换分类、清空搜索，或继续往下浏览。空槽和未知格式不显示。':'试试其他分类或搜索词。');
    else setEmpty('','',false);
-   status(selected?'Ԥ�� '+grid.children.length+' �� �� ��ɨ�� '+loaded+' / '+available+' ��':'������ '+grid.children.length+' / '+available+' ��');
+   status(selected?'预览 '+grid.children.length+' 项 · 已扫描 '+loaded+' / '+available+' 槽':'已载入 '+grid.children.length+' / '+available+' 项');
  }catch{
-  if(epoch!==token)return;status('������Ŀ��δ��ȡ');if(!grid.children.length)setEmpty('��ʱ�޷���ȡ������Ŀ','��ѡ��һҳ�����´򿪰���');
+  if(epoch!==token)return;status('这批条目暂未读取');if(!grid.children.length)setEmpty('暂时无法读取这批条目','可选另一页或重新打开包。');
  }finally{
   if(epoch===token){busy=false;bar();if(loaded<available&&batches<maxBatches)queueInView();if(queuedJump!==null){const v=queuedJump;queuedJump=null;go(v);}}
  }
@@ -218,7 +218,7 @@ function onImport(input){
  for(let i=0;i<limit;i++){const f=info(input.files[i],i);if(f.type!=='other')rows.push(f);}
  files=rows.sort((a,b)=>a.path.localeCompare(b.path,undefined,{numeric:true}));archiveList=files.filter(f=>f.type==='archive');
  const pick=archiveList.length&&files.every(f=>f.type==='archive')?archiveList.find(f=>['sgl','ao','pak'].includes(f.ext)):null;
- if(input.files.length>limit)status('����ȡǰ 20,000 ��');
+ if(input.files.length>limit)status('仅读取前 20,000 项');
  input.value='';d('search').value='';d('packFilter').value='';openView(pick||null);
 }
 for(const x of ['folder','files'])d(x).addEventListener('change',e=>onImport(e.currentTarget));
